@@ -1,0 +1,103 @@
+{% extends "_base.html" %}
+{% block title %}{{ c.name }} — {{ v.title }} — Кандидат.AI{% endblock %}
+{% block body %}
+<div class="layout">
+  <div class="side">
+    <div class="side__logo">Кандидат<span>.AI</span></div>
+    <a href="/app" class="active">Вакансии</a>
+    <a href="/app/billing">Баланс</a>
+    <div class="side__spacer"></div>
+    <div class="side__org">{{ user.org_name }}</div>
+    <a href="/logout">Выйти</a>
+  </div>
+  <div class="content">
+    <div class="topbar"><span class="mute">{{ user.email }}</span></div>
+    <div class="wrap">
+      <p class="mute" style="margin:0 0 6px"><a href="/app/vacancy/{{ v.id }}">← {{ v.title }}</a></p>
+      <h1>{{ c.name }}
+        <span class="badge {{ 'ok' if c.status=='completed' else ('bad' if c.status in ('expired','quiz_failed') else 'mute') }}">
+          {{ {'new':'новый','invited':'приглашён','quiz_failed':'не прошёл квиз','in_progress':'проходит интервью','completed':'завершено','expired':'истёк'}.get(c.status, c.status) }}
+        </span>
+      </h1>
+      <p class="mute" style="margin-top:-12px">{{ c.phone }}{{ c.email }}</p>
+
+      {% if rescore_error %}
+      <div class="err">Не удалось пересчитать оценку: {{ rescore_error }}</div>
+      {% endif %}
+
+      {% if not scoring_configured %}
+      <div class="err">Оценка недоступна — не настроен ANTHROPIC_API_KEY в .env.</div>
+      {% elif not ev and c.status == 'completed' %}
+      <div class="err">Интервью завершено, но оценка ещё не посчитана (сбой при первом расчёте).
+        <form method="post" action="/app/vacancy/{{ v.id }}/candidate/{{ c.id }}/rescore" style="display:inline">
+          <button class="btn" type="submit" style="margin-left:8px;padding:4px 12px;font-size:13px">Посчитать сейчас</button>
+        </form>
+      </div>
+      {% elif not ev %}
+      <p class="mute">Кандидат ещё не завершил интервью — оценка появится после последнего ответа.</p>
+      {% endif %}
+
+      {% if ev %}
+      <div class="stats">
+        <div class="stat"><b>{{ ev.score_total }}</b><span>Итоговый балл (0-10)</span></div>
+        <div class="stat">
+          <b><span class="badge {{ 'ok' if ev.risk_level=='low' else ('warn' if ev.risk_level=='medium' else 'bad') }}">
+            {{ {'low':'низкий','medium':'средний','high':'высокий'}.get(ev.risk_level, ev.risk_level) }}
+          </span></b>
+          <span>Риск найма</span>
+        </div>
+        {% for key, val in ev.scores.items() %}
+        <div class="stat"><b>{{ val }}</b><span>{{ checklist.criteria | selectattr('key','equalto',key) | map(attribute='title') | first | default(key) }}</span></div>
+        {% endfor %}
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <h2>Рекомендация</h2>
+        <p>{{ ev.hire_recommendation }}</p>
+        {% if ev.red_flags %}
+        <h2 style="margin-top:18px">Красные флаги</h2>
+        <ul style="margin:0;padding-left:20px">
+          {% for f in ev.red_flags %}<li>{{ f }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <h2 style="margin-top:18px">По критериям</h2>
+        <table>
+          <tr><th>Критерий</th><th>Балл</th><th>Комментарий</th></tr>
+          {% for crit in checklist.criteria %}
+          <tr>
+            <td>{{ crit.title }}<br><span class="mute" style="font-size:12px">вес {{ crit.weight }}</span></td>
+            <td>{{ ev.scores.get(crit.key, '—') }}</td>
+            <td>{{ ev.notes.get(crit.key, '') }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        <form method="post" action="/app/vacancy/{{ v.id }}/candidate/{{ c.id }}/rescore" style="margin-top:16px">
+          <button class="btn secondary" type="submit">Пересчитать оценку</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <h2>Расшифровка интервью</h2>
+        {% if qa %}
+        {% for item in qa %}
+        <div style="padding:14px 0;border-bottom:1px solid var(--border)">
+          <div style="font-weight:600">{{ loop.index }}. {{ item.title }}
+            {% if item.block %}<span class="badge mute" style="margin-left:6px">{{ item.block }}</span>{% endif %}
+          </div>
+          {% if item.answered %}
+          <p style="margin:8px 0 0">{{ item.transcript or '(расшифровка пустая — тишина или нераспознанная речь)' }}</p>
+          <span class="mute" style="font-size:12px">{{ item.duration_sec|round|int }} сек</span>
+          {% else %}
+          <p class="mute" style="margin:8px 0 0">Кандидат не дошёл до этого вопроса</p>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="mute">Кандидат ещё не начал интервью.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

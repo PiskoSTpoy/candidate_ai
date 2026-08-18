@@ -1,0 +1,158 @@
+{% extends "_base.html" %}
+{% block title %}{{ v.title }} — Кандидат.AI{% endblock %}
+{% block body %}
+<div class="layout">
+  <div class="side">
+    <div class="side__logo">Кандидат<span>.AI</span></div>
+    <a href="/app">Вакансии</a>
+    <a href="/app/billing">Баланс</a>
+    <div class="side__spacer"></div>
+    <div class="side__org">{{ user.org_name }}</div>
+    <a href="/logout">Выйти</a>
+  </div>
+  <div class="content">
+    <div class="topbar"><span class="mute">{{ user.email }}</span></div>
+    <div class="wrap" style="max-width:760px">
+      <h1>{{ v.title }}</h1>
+      <div style="display:flex;gap:6px;margin-bottom:20px;font-size:12px" class="mute">
+        <span class="{{ 'ink' if step>=2 else '' }}">2 · Описание и вопросы</span>·
+        <span>3 · Квиз-отсев</span>·
+        <span>4 · Формат</span>·
+        <span>5 · Публикация</span>
+      </div>
+
+      {% if step == 2 %}
+        {% if gen_error %}
+        <div class="card">
+          <div class="err">{{ gen_error }}</div>
+          <form method="post" action="/app/vacancy/{{ v.id }}/generate">
+            <button class="btn" type="submit">Попробовать снова</button>
+          </form>
+        </div>
+        {% elif not v.description %}
+        <div class="card">
+          <p class="mute">Нажмите — AI составит описание вакансии и {{ q_count }} вопросов для интервью на основе брифа.</p>
+          <form method="post" action="/app/vacancy/{{ v.id }}/generate">
+            <button class="btn" type="submit">Сгенерировать →</button>
+          </form>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <p class="mute">Нет AI-ключа под рукой или хотите сами? Заполните описание и вопросы вручную — по одному на строку.</p>
+          <form method="post" action="/app/vacancy/{{ v.id }}/manual">
+            <label>Описание вакансии</label>
+            <textarea name="description" rows="6" placeholder="Краткое описание вакансии"></textarea>
+            <label>Вопросы интервью (по одному на строку)</label>
+            <textarea name="questions_text" rows="6" placeholder="Расскажите о вашем опыте продаж спецтехники&#10;Как вы работаете с холодными звонками?"></textarea>
+            <button class="btn secondary" type="submit" style="margin-top:14px">Сохранить вручную →</button>
+          </form>
+        </div>
+        {% else %}
+        <div class="card">
+          <form method="post" action="/app/vacancy/{{ v.id }}/description">
+            <label>Описание вакансии (можно отредактировать)</label>
+            <textarea name="description" rows="10">{{ v.description }}</textarea>
+            <label>Вопросы для интервью</label>
+            {% for q in questions %}
+            <div class="card" style="background:var(--mute-bg);margin-top:8px">
+              <input name="q_{{ q.key }}" value="{{ q.title }}">
+              <div style="display:flex;gap:12px;margin-top:8px;align-items:flex-end">
+                <div style="flex:1">
+                  <label style="font-size:12px">Эталон ответа — кандидат не видит, используется для оценки</label>
+                  <textarea name="exp_{{ q.key }}" rows="2" placeholder="Что должен сказать сильный кандидат на этот вопрос">{{ q.expected_answer or '' }}</textarea>
+                </div>
+                <div>
+                  <label style="font-size:12px">Блок</label>
+                  <select name="block_{{ q.key }}">
+                    {% for b in blocks %}
+                    <option value="{{ b.key }}" {{ 'selected' if q.block==b.key else '' }}>{{ b.label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+            <button class="btn" type="submit" style="margin-top:20px">Далее — квиз-отсев →</button>
+          </form>
+        </div>
+        {% endif %}
+
+      {% elif step == 3 %}
+        <div class="card">
+          <p class="mute">Быстрые да/нет-вопросы ДО дорогого голосового интервью. Кандидат отвечает на них первым делом по ссылке; если ответ не отмечен как «проходной» — интервью не начинается, деньги не списываются, кандидату показывается сообщение ниже. Можно оставить пустым и пропустить.</p>
+          <form method="post" action="/app/vacancy/{{ v.id }}/quiz">
+            {% for i in range(3) %}
+            {% set q = quiz.questions[i] if quiz.questions and i < quiz.questions|length else {} %}
+            <div class="card" style="background:var(--mute-bg);margin-top:14px">
+              <label>Вопрос-фильтр {{ i+1 }}</label>
+              <input name="quiz_q_{{ i }}" value="{{ q.text or '' }}" placeholder="Например: Готовы работать в офисе 5/2?">
+              <div style="display:flex;gap:16px;margin-top:10px">
+                <div style="flex:1">
+                  <label style="margin-top:0">Вариант «Да»</label>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <input name="quiz_yes_{{ i }}" value="{{ (q.options[0].text if q.options else 'Да') }}" style="flex:1">
+                    <label style="margin:0;display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap">
+                      <input type="checkbox" name="quiz_yes_pass_{{ i }}" style="width:auto" {{ 'checked' if not q.options or q.options[0].passing else '' }}> проходной
+                    </label>
+                  </div>
+                </div>
+                <div style="flex:1">
+                  <label style="margin-top:0">Вариант «Нет»</label>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <input name="quiz_no_{{ i }}" value="{{ (q.options[1].text if q.options and q.options|length>1 else 'Нет') }}" style="flex:1">
+                    <label style="margin:0;display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap">
+                      <input type="checkbox" name="quiz_no_pass_{{ i }}" style="width:auto" {{ 'checked' if q.options and q.options|length>1 and q.options[1].passing else '' }}> проходной
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+            <label>Сообщение при провале квиза — это увидит кандидат</label>
+            <textarea name="fail_message" rows="2">{{ quiz.fail_message or 'К сожалению, по базовым требованиям вакансии вы не подходите.' }}</textarea>
+            <button class="btn" type="submit" style="margin-top:20px">Далее — формат →</button>
+          </form>
+        </div>
+
+      {% elif step == 4 %}
+        <div class="card">
+          <form method="post" action="/app/vacancy/{{ v.id }}/format">
+            <div class="field"><label>Сколько вопросов задавать кандидату</label>
+              <select name="question_count">
+                {% for n in [5,8,10,12] %}
+                <option value="{{ n }}" {{ 'selected' if fmt.question_count==n else '' }}>{{ n }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field"><label>Максимум секунд на ответ</label>
+              <select name="max_answer_sec">
+                {% for n in [60,90,120,180] %}
+                <option value="{{ n }}" {{ 'selected' if fmt.max_answer_sec==n else '' }}>{{ n }} сек</option>
+                {% endfor %}
+              </select>
+            </div>
+            <label>Какие блоки интервью проводить</label>
+            <p class="mute" style="margin-top:-6px;font-size:13px">Квиз-отсев (шаг 3) проходит всегда, если настроен. Выключенный блок сокращает интервью.</p>
+            {% for b in blocks %}
+            <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin-top:8px">
+              <input type="checkbox" name="block_{{ b.key }}" style="width:auto" {{ 'checked' if fmt.blocks.get(b.key, True) else '' }}>
+              <b>{{ b.label }}</b> <span class="mute">— {{ b.note }}</span>
+            </label>
+            {% endfor %}
+            <button class="btn" type="submit" style="margin-top:20px">Далее — публикация →</button>
+          </form>
+        </div>
+
+      {% elif step == 5 %}
+        <div class="card">
+          <h2>Готово к публикации</h2>
+          <p class="mute">После публикации кандидаты, откликнувшиеся на связанную вакансию hh.ru (или получившие прямую ссылку), смогут пройти интервью.</p>
+          <p><b>{{ questions|length }}</b> вопросов интервью, квиз-фильтров: <b>{{ quiz.questions|length if quiz.questions else 0 }}</b>, формат: {{ fmt.question_count }} вопросов / до {{ fmt.max_answer_sec }} сек на ответ.</p>
+          <form method="post" action="/app/vacancy/{{ v.id }}/publish">
+            <button class="btn" type="submit">Опубликовать вакансию</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

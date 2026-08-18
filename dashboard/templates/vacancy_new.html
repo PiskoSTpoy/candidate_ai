@@ -1,0 +1,34 @@
+{% extends "_base.html" %}
+{% block title %}Новая вакансия — Кандидат.AI{% endblock %}
+{% block body %}
+<div class="layout">
+  <div class="side">
+    <div class="side__logo">Кандидат<span>.AI</span></div>
+    <a href="/app">Вакансии</a>
+    <a href="/app/billing">Баланс</a>
+    <div class="side__spacer"></div>
+    <div class="side__org">{{ user.org_name }}</div>
+    <a href="/logout">Выйти</a>
+  </div>
+  <div class="content">
+    <div class="topbar"><span class="mute">{{ user.email }}</span></div>
+    <div class="wrap" style="max-width:720px">
+      <h1>Шаг 1 · Бриф вакансии</h1>
+      <p class="mute" style="margin-top:-12px">Заполните основное — дальше AI соберёт из этого описание вакансии и вопросы для интервью.</p>
+      {% if error %}<div class="err">{{ error }}</div>{% endif %}
+      <div class="card">
+        <form method="post" action="/app/vacancy/new">
+          <div class="field"><label>Название должности</label><input name="title" required value="{{ title or '' }}" placeholder="Например: Менеджер по продажам"></div>
+          <div class="field"><label>Грейд / уровень</label><input name="grade" value="{{ grade or '' }}" placeholder="Junior / Middle / Senior / без опыта"></div>
+          <div class="field"><label>Зарплатная вилка</label><input name="salary" value="{{ salary or '' }}" placeholder="80 000 – 120 000 ₽"></div>
+          <div class="field"><label>Формат занятости</label><input name="employment" value="{{ employment or '' }}" placeholder="Полная занятость, офис / удалённо"></div>
+          <div class="field"><label>Ключевые навыки и требования</label><textarea name="skills" rows="3" placeholder="Через запятую или с новой строки">{{ skills or '' }}</textarea></div>
+          <div class="field"><label>Заметки для AI (необязательно)</label><textarea name="notes" rows="2" placeholder="Что важно спросить, чего избегать">{{ notes or '' }}</textarea></div>
+          <div class="field"><label>Уже есть готовое описание вакансии? Вставьте текст — AI возьмёт его за основу</label><textarea name="existing_text" rows="4">{{ existing_text or '' }}</textarea></div>
+          <button class="btn" type="submit" style="margin-top:20px">Далее — сгенерировать →</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

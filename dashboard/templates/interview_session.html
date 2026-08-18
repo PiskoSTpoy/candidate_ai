@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Интервью — {{ v.title }}</title>
+<style>
+:root{--bg:#F5F6FA;--ink:#171A2B;--mute:#6B7080;--acc:#3B5BFD;--border:#E4E6EF;--bad:#B3261E;--ok:#146C36}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:28px;max-width:560px;width:100%}
+.progress{height:6px;background:var(--border);border-radius:99px;margin-bottom:20px;overflow:hidden}
+.progress__bar{height:100%;background:var(--acc);transition:width .3s}
+.q{font-size:19px;font-weight:600;margin:0 0 8px}
+.mute{color:var(--mute);font-size:13px}
+.rec-row{display:flex;align-items:center;gap:14px;margin-top:24px}
+.btn{border:none;border-radius:9px;padding:12px 22px;font-size:15px;font-weight:600;cursor:pointer;background:var(--acc);color:#fff}
+.btn.rec{background:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.timer{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute)}
+.err{background:#FDE6E6;color:var(--bad);padding:10px 14px;border-radius:9px;font-size:13px;margin-top:14px}
+.done{text-align:center}
+</style>
+</head>
+<body>
+<div class="card" id="app">
+  <div class="progress"><div class="progress__bar" id="bar" style="width:0%"></div></div>
+  <div id="stage">Загрузка…</div>
+</div>
+<script>
+const TOKEN = {{ token|tojson }};
+const QUESTIONS = {{ questions|tojson }};
+const MAX_SEC = {{ max_sec }};
+let idx = 0, mediaRecorder, chunks = [], stream, timerInt, secLeft, recStartMs;
+
+const stage = document.getElementById('stage');
+const bar = document.getElementById('bar');
+
+function renderQuestion() {
+  bar.style.width = Math.round((idx / QUESTIONS.length) * 100) + '%';
+  const q = QUESTIONS[idx];
+  stage.innerHTML = `
+    <div class="mute">Вопрос ${idx+1} из ${QUESTIONS.length}</div>
+    <p class="q">${q.title}</p>
+    <audio id="ttsAudio" style="display:none"></audio>
+    <div class="rec-row">
+      <button class="btn" id="recBtn">🎙 Записать ответ</button>
+      <span class="timer" id="timer"></span>
+    </div>
+    <div id="errBox"></div>`;
+  document.getElementById('recBtn').onclick = toggleRecord;
+  const audioEl = document.getElementById('ttsAudio');
+  audioEl.src = `/interview/${TOKEN}/tts/${idx}`;
+  audioEl.onerror = () => {};
+  audioEl.play().catch(() => {});
+}
+
+async function toggleRecord() {
+  const btn = document.getElementById('recBtn');
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      document.getElementById('errBox').innerHTML =
+        '<div class="err">Нет доступа к микрофону — разрешите доступ в браузере и попробуйте снова.</div>';
+      return;
+    }
+    chunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => chunks.push(e.data);
+    mediaRecorder.onstop = submitAnswer;
+    mediaRecorder.start();
+    recStartMs = Date.now();
+    btn.textContent = '⏹ Остановить и отправить';
+    btn.classList.add('rec');
+    secLeft = MAX_SEC;
+    document.getElementById('timer').textContent = secLeft + ' сек';
+    timerInt = setInterval(() => {
+      secLeft--;
+      document.getElementById('timer').textContent = secLeft + ' сек';
+      if (secLeft <= 0) stopRecording();
+    }, 1000);
+  } else {
+    stopRecording();
+  }
+}
+
+function stopRecording() {
+  clearInterval(timerInt);
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+}
+
+async function submitAnswer() {
+  const blob = new Blob(chunks, { type: 'audio/webm' });
+  const durationSec = recStartMs ? Math.round((Date.now() - recStartMs) / 1000) : 0;
+  stage.innerHTML = '<p class="mute">Отправка ответа…</p>';
+  const fd = new FormData();
+  fd.append('audio', blob, `q${idx}.webm`);
+  fd.append('question_text', QUESTIONS[idx].title);
+  fd.append('duration_sec', durationSec);
+  try {
+    const r = await fetch(`/interview/${TOKEN}/answer/${idx}`, { method: 'POST', body: fd });
+    if (!r.ok) throw new Error(await r.text());
+  } catch (e) {
+    stage.innerHTML = '<div class="err">Не удалось отправить ответ. Проверьте соединение и обновите страницу — прогресс сохранён.</div>';
+    return;
+  }
+  idx++;
+  if (idx >= QUESTIONS.length) {
+    bar.style.width = '100%';
+    stage.innerHTML = '<div class="done"><h2>Спасибо!</h2><p class="mute">Интервью завершено. Мы свяжемся с вами по итогам.</p></div>';
+  } else {
+    renderQuestion();
+  }
+}
+
+renderQuestion();
+</script>
+</body>
+</html>

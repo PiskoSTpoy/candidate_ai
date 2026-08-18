@@ -1,0 +1,55 @@
+{% extends "_base.html" %}
+{% block title %}{{ v.title }} — Кандидат.AI{% endblock %}
+{% block body %}
+<div class="layout">
+  <div class="side">
+    <div class="side__logo">Кандидат<span>.AI</span></div>
+    <a href="/app" class="active">Вакансии</a>
+    <a href="/app/billing">Баланс</a>
+    <div class="side__spacer"></div>
+    <div class="side__org">{{ user.org_name }}</div>
+    <a href="/logout">Выйти</a>
+  </div>
+  <div class="content">
+    <div class="topbar"><span class="mute">{{ user.email }}</span></div>
+    <div class="wrap">
+      <h1>{{ v.title }} <span class="badge ok" style="vertical-align:middle">{{ v.status }}</span></h1>
+
+      {% if added_link %}
+      <div class="ok">Кандидат добавлен. Ссылка на интервью: <a href="{{ added_link }}">{{ added_link }}</a></div>
+      {% endif %}
+
+      <div class="card" style="margin-bottom:20px">
+        <h2>Добавить кандидата вручную</h2>
+        <p class="mute" style="margin-top:-8px">Пока не подключён hh.ru — добавляйте кандидатов сюда, ссылка на интервью сгенерируется сразу.</p>
+        <form method="post" action="/app/vacancy/{{ v.id }}/candidates" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:160px"><label>Имя</label><input name="name" required></div>
+          <div class="field" style="flex:1;min-width:160px"><label>Телефон или email</label><input name="contact" required></div>
+          <button class="btn" type="submit" style="margin-top:14px">+ Добавить</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Кандидаты ({{ candidates|length }})</h2>
+        {% if candidates %}
+        <table>
+          <tr><th>Имя</th><th>Статус</th><th>Скор</th><th></th></tr>
+          {% for c in candidates %}
+          <tr>
+            <td><a href="/app/vacancy/{{ v.id }}/candidate/{{ c.id }}">{{ c.name }}</a><br><span class="mute" style="font-size:12px">{{ c.phone }}{{ c.email }}</span></td>
+            <td><span class="badge {{ 'ok' if c.status=='completed' else ('bad' if c.status in ('expired','quiz_failed') else 'mute') }}">
+              {{ {'new':'новый','invited':'приглашён','quiz_failed':'не прошёл квиз','in_progress':'проходит интервью','completed':'завершено','expired':'истёк'}.get(c.status, c.status) }}
+            </span></td>
+            <td>{{ c.score_total if c.score_total is not none else '—' }}</td>
+            <td><a href="/interview/{{ c.interview_token }}" target="_blank">Ссылка на интервью →</a></td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}
+        <p class="mute">Кандидатов пока нет.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

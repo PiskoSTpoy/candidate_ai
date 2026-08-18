@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+python-dotenv
+requests
+anthropic
+openai
+deepgram-sdk
+pytest

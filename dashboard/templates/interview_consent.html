@@ -1,0 +1,24 @@
+{% extends "_base.html" %}
+{% block title %}Интервью — Кандидат.AI{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div class="card" style="width:100%;max-width:520px">
+    <div style="font-weight:700;font-size:20px;margin-bottom:4px">Кандидат<span style="color:var(--acc)">.AI</span></div>
+    <h1 style="font-size:18px;margin-top:18px">Здравствуйте, {{ c.name }}!</h1>
+    <p>Вы откликнулись на вакансию <b>«{{ v.title }}»</b>. Дальше — короткое голосовое интервью:
+      компания задаёт {{ q_total }} вопрос(ов), на каждый у вас будет до {{ max_sec }} секунд, отвечать можно
+      в свободной форме голосом. Прервать и продолжить позже нельзя — начинайте, когда рядом
+      никто не будет мешать.</p>
+    <div class="card" style="background:var(--mute-bg);margin:16px 0">
+      <b>Согласие на обработку данных</b>
+      <p class="mute" style="margin:8px 0 0">Нажимая «Начать интервью», вы даёте согласие на запись и
+      обработку вашего голоса и ответов для оценки кандидатуры на эту вакансию (ст. 6, 9 152-ФЗ).
+      Запись хранится у работодателя и используется только для найма.</p>
+    </div>
+    {% if tts_note %}<p class="mute" style="font-size:13px">{{ tts_note }}</p>{% endif %}
+    <form method="post" action="/interview/{{ c.interview_token }}/consent">
+      <button class="btn" type="submit" style="width:100%;justify-content:center">Согласен(на) — начать интервью</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

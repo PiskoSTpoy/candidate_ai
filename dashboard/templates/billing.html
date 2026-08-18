@@ -1,0 +1,78 @@
+{% extends "_base.html" %}
+{% block title %}Баланс — Кандидат.AI{% endblock %}
+{% block body %}
+<div class="layout">
+  <div class="side">
+    <div class="side__logo">Кандидат<span>.AI</span></div>
+    <a href="/app">Вакансии</a>
+    <a href="/app/billing" class="active">Баланс</a>
+    <div class="side__spacer"></div>
+    <div class="side__org">{{ user.org_name }}</div>
+    <a href="/logout">Выйти</a>
+  </div>
+  <div class="content">
+    <div class="topbar"><span class="mute">{{ user.email }}</span></div>
+    <div class="wrap">
+      <h1>Баланс и пополнение</h1>
+      {% if msg %}<div class="ok">{{ msg }}</div>{% endif %}
+      {% if error %}
+      <div class="err">{{ error }}</div>
+      {% elif not billing.configured %}
+      <div class="err">ЮKassa не настроена (нет ключей в .env) — оплата покажет честную ошибку, а не подделает успех.</div>
+      {% endif %}
+
+      <div class="stats">
+        <div class="stat"><b>{{ billing.balance|round(0)|int }} ₽</b><span>баланс</span></div>
+        <div class="stat"><b>{{ billing.interviews_left }}</b><span>интервью на балансе</span></div>
+        <div class="stat"><b>{{ billing.month_spent|round(0)|int }} ₽</b><span>потрачено в этом месяце</span></div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <h2>Разовое пополнение</h2>
+        <p class="mute" style="margin-top:-8px">{{ billing.interview_price|int }} ₽ за интервью без объёма — гибко, без обязательств.</p>
+        <form method="post" action="/app/billing/topup" style="display:flex;gap:10px;align-items:flex-end">
+          <div class="field" style="max-width:200px"><label>Сумма, ₽</label><input type="number" name="amount" min="500" max="300000" value="1000"></div>
+          <button class="btn" type="submit" style="margin-top:14px">Пополнить</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Пакеты интервью — дешевле за объём</h2>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">
+          {% for p in billing.packages %}
+          <div class="card" style="flex:1;min-width:220px;border-color:{{ 'var(--acc)' if p.badge else 'var(--border)' }}">
+            {% if p.badge %}<span class="badge ok" style="margin-bottom:8px">{{ p.badge }}</span>{% endif %}
+            <h2 style="margin-bottom:2px">{{ p.name }}</h2>
+            <div style="font-size:24px;font-weight:700">{{ p.price_rub|int }} ₽</div>
+            <p class="mute" style="margin:4px 0 12px">{{ p.interviews }} интервью · ~{{ p.unit_price|round(0)|int }} ₽/шт</p>
+            {% for perk in p.perks %}<div style="font-size:13px;margin-bottom:4px">✓ {{ perk }}</div>{% endfor %}
+            <form method="post" action="/app/billing/package/{{ p.key }}">
+              <button class="btn secondary" type="submit" style="width:100%;justify-content:center;margin-top:12px">Купить</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h2>История операций</h2>
+        {% if billing.operations %}
+        <table>
+          <tr><th>Когда</th><th>Тип</th><th>Сумма</th><th>Комментарий</th></tr>
+          {% for op in billing.operations %}
+          <tr>
+            <td class="mute">{{ op.created_local }}</td>
+            <td><span class="badge {{ 'ok' if op.amount > 0 else 'mute' }}">{{ op.kind }}</span></td>
+            <td>{{ '%+.0f'|format(op.amount) }} ₽</td>
+            <td class="mute">{{ op.comment }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% else %}
+        <p class="mute">Операций пока нет.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

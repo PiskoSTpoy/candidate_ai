@@ -1,0 +1,19 @@
+{% extends "_base.html" %}
+{% block title %}Регистрация — Кандидат.AI{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div class="card" style="width:100%;max-width:400px">
+    <div style="font-weight:700;font-size:20px;margin-bottom:4px">Кандидат<span style="color:var(--acc)">.AI</span></div>
+    <p class="mute" style="margin:0 0 18px">AI-скрининг кандидатов с hh.ru. Первые {{ free_interviews }} интервью бесплатно.</p>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <form method="post" action="/register">
+      <div class="field"><label>Название компании</label><input name="company" required value="{{ company or '' }}"></div>
+      <div class="field"><label>Ваше имя</label><input name="name" value="{{ name or '' }}"></div>
+      <div class="field"><label>Email</label><input type="email" name="email" required value="{{ email or '' }}"></div>
+      <div class="field"><label>Пароль (мин. 8 символов)</label><input type="password" name="password" required></div>
+      <button class="btn" type="submit" style="width:100%;margin-top:20px;justify-content:center">Зарегистрироваться</button>
+    </form>
+    <p class="mute" style="margin-top:16px;font-size:13px">Уже есть аккаунт? <a href="/login">Войти</a></p>
+  </div>
+</div>
+{% endblock %}

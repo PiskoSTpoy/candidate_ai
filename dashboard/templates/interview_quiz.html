@@ -1,0 +1,26 @@
+{% extends "_base.html" %}
+{% block title %}Несколько вопросов — Кандидат.AI{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div class="card" style="width:100%;max-width:520px">
+    <div style="font-weight:700;font-size:20px;margin-bottom:4px">Кандидат<span style="color:var(--acc)">.AI</span></div>
+    <h1 style="font-size:18px;margin-top:18px">Здравствуйте, {{ c.name }}!</h1>
+    <p class="mute" style="margin-top:-8px">Прежде чем перейти к интервью на вакансию «{{ v.title }}» — пара быстрых вопросов.</p>
+    <form method="post" action="/interview/{{ c.interview_token }}/quiz">
+      {% for q in quiz.questions %}
+      {% set qi = loop.index0 %}
+      <div class="field">
+        <label>{{ q.text }}</label>
+        {% for opt in q.options %}
+        <label style="display:flex;align-items:center;gap:8px;font-weight:400;font-size:14px;margin:6px 0 0;color:var(--ink)">
+          <input type="radio" name="q_{{ qi }}" value="{{ loop.index0 }}" required style="width:auto">
+          {{ opt.text }}
+        </label>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <button class="btn" type="submit" style="width:100%;margin-top:20px;justify-content:center">Ответить и продолжить</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
